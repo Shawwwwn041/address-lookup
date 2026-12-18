@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>地址查詢</title>
+<meta name="description" content="公司跑單地點的地址查詢">
+<meta name="theme-color" content="#F2F4F2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F4F2; --card:#FBFCFB; --mist:#D8DFE6; --moss:#C9D1C8;
+  --slate:#8FA0A8; --ink:#1E2327; --sub:#5B646B; --line:#E2E6EA;
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s5:48px; --r:16px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+h1,h2,p{margin:0}                      /* 預設邊界會把文字往下推 */
+button,input{font:inherit; color:inherit; border:0; background:none}
+button{cursor:pointer}
+
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Noto Serif TC",serif; font-size:16px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  /* 底部多留一個鍵的高度，最後一筆才不會被右下角的「新增」蓋住 */
+  padding:0 var(--s2) calc(var(--s5) * 2 + env(safe-area-inset-bottom));
+}
+.wrap{max-width:560px; margin:0 auto}
+
+/* ── 頂部：標題與搜尋 ── */
+header{
+  position:sticky; top:0; z-index:5; background:var(--bg);
+  padding:calc(var(--s3) + env(safe-area-inset-top)) 0 var(--s2);
+}
+h1{font-size:22px; font-weight:700; letter-spacing:.06em}
+.sub{font-size:13px; color:var(--sub); letter-spacing:.04em; margin-top:2px}
+
+.search{
+  display:flex; align-items:center; gap:var(--s1);
+  margin-top:var(--s2); padding:0 var(--s2);
+  height:52px; background:var(--card); border-radius:var(--r);
+  box-shadow:0 1px 2px rgba(30,35,39,.05);
+  transition:box-shadow .2s ease;
+}
+.search:focus-within{box-shadow:0 0 0 2px var(--mist)}
+.search svg{flex:none; color:var(--slate)}
+#q{flex:1; min-width:0; height:100%; font-size:17px; outline:none}
+#q::placeholder{color:var(--slate)}
+/* 瀏覽器內建的清除鈕會跟我們自己那顆重複，藏起來 */
+#q::-webkit-search-cancel-button, #q::-webkit-search-decoration{-webkit-appearance:none; display:none}
+#clear{
+  flex:none; width:28px; height:28px; border-radius:50%;
+  display:none; place-items:center; color:var(--sub); background:var(--bg);
+  transition:transform .15s ease;
+}
+#clear:active{transform:scale(.88)}
+#clear.on{display:grid}
+
+/* ── 區域標題 ── */
+.zone{
+  font-size:13px; font-weight:500; color:var(--sub); letter-spacing:.14em;
+  margin:var(--s4) 0 var(--s2); padding-left:2px;
+}
+.zone:first-of-type{margin-top:var(--s3)}
+.count{font-size:13px; color:var(--slate); letter-spacing:.06em;
+  margin:var(--s3) 0 var(--s2); padding-left:2px}
+
+/* ── 每一筆 ── */
+.item{
+  background:var(--card); border-radius:var(--r);
+  padding:var(--s2); margin-bottom:var(--s1);
+  box-shadow:0 1px 2px rgba(30,35,39,.05);
+  animation:in .28s ease both;
+}
+@keyframes in{from{opacity:0; transform:translateY(5px)} to{opacity:1; transform:none}}
+.nm{font-size:18px; font-weight:700; letter-spacing:.03em}
+.ad{font-size:15px; color:var(--sub); margin-top:4px; letter-spacing:.02em}
+.note{
+  display:inline-block; margin-top:var(--s1); padding:3px 10px;
+  font-size:13px; color:var(--ink); background:var(--moss);
+  border-radius:8px; letter-spacing:.04em;
+}
+mark{background:var(--mist); color:var(--ink); border-radius:3px; padding:0 2px}
+
+.acts{display:flex; gap:var(--s1); margin-top:var(--s2)}
+.acts button, .acts a{
+  flex:1; display:flex; align-items:center; justify-content:center; gap:6px;
+  height:44px; border-radius:12px; font-size:15px; letter-spacing:.06em;
+  text-decoration:none; transition:transform .16s ease, background .16s ease;
+}
+.copy{background:var(--bg); color:var(--sub)}
+.copy:active{transform:scale(.97); background:var(--line)}
+.copy.ok{background:var(--moss); color:var(--ink)}
+.nav{background:var(--slate); color:#fff}
+.nav:active{transform:scale(.97); background:var(--ink)}
+
+/* ── 查無結果 ── */
+.none{padding:var(--s5) var(--s2); text-align:center; color:var(--slate);
+  font-size:15px; letter-spacing:.06em; animation:in .3s ease both}
+.none svg{display:block; margin:0 auto var(--s2); opacity:.5}
+
+footer{margin-top:var(--s5); text-align:center; font-size:12px;
+  color:var(--slate); letter-spacing:.08em}
+footer[hidden]{display:none}
+
+/* ── 第一次開啟、還沒有資料時 ── */
+.loading{padding:var(--s5) var(--s2); text-align:center; color:var(--slate);
+  font-size:15px; letter-spacing:.1em; animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.45} 50%{opacity:1}}
+.empty{padding:var(--s5) var(--s2); text-align:center; color:var(--slate);
+  font-size:15px; letter-spacing:.06em; animation:in .3s ease both}
+
+/* ── 右下角「新增」：直接開試算表 ── */
+.fab{
+  position:fixed; z-index:6;
+  right:calc(var(--s2) + env(safe-area-inset-right));
+  bottom:calc(var(--s3) + env(safe-area-inset-bottom));
+  display:flex; align-items:center; gap:6px;
+  height:48px; padding:0 var(--s2) 0 14px; border-radius:12px;
+  background:var(--slate); color:#fff; text-decoration:none;
+  font-size:15px; letter-spacing:.06em;
+  box-shadow:0 2px 8px rgba(30,35,39,.14);
+  transition:transform .16s ease, background .16s ease;
+}
+.fab:active{transform:scale(.96); background:var(--ink)}
+.fab[hidden]{display:none}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>地址查詢</h1>
+  <p class="sub">打公司名稱或路名就會跳出來</p>
+  <div class="search">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6" stroke-linecap="round"/>
+    </svg>
+    <input id="q" type="search" placeholder="例如：曜捷、四維四路" autocomplete="off"
+           autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <button id="clear" aria-label="清除">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="list"></main>
+
+<footer id="foot" hidden>共 <span id="total"></span> 個地點</footer>
+
+</div>
+
+<a id="add" class="fab" target="_blank" rel="noopener" hidden aria-label="新增地點（開啟試算表）">
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>新增
+</a>
+
+<script>
+/* ===== 資料來源：Google 試算表 =====
+   四欄固定：A 公司名稱｜B 地址（含樓層，不含「高雄市」）｜C 區域｜D 備註
+   試算表要共用成「知道連結的任何人－檢視者」，這頁才讀得到。 */
+const SHEET_ID  = "13BQL7Bfnkr4BIPZxPeC6QdfXPKzv7RupphgzX8r5B9Q";       // 試算表網址裡 /d/ 和 /edit 中間那一長串
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/" + SHEET_ID +
+                  "/gviz/tq?tqx=out:csv&headers=1";   // 不指定工作表＝讀第一張
+const EDIT_URL  = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/edit";
+const CACHE = "addr.cache.v1";
+
+let BASE = [];      // 一筆一筆：{ name, addr, zone, note }
+let ZONES = [];     // 區域分組的順序，照 C 欄出現的順序
+let CUR = "";       // 目前畫面上那份資料（字串），用來判斷有沒有變
+let LIST = [];
+
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+/* 導航用的字串：丟掉樓層，Google 才找得準 */
+function mapQ(addr){
+  let a = addr.split(/\s+/)[0].replace(/(B?\d+(樓|[Ff](?![A-Za-z])).*)$/, "");
+  return "高雄市" + (a || addr);
+}
+const mapURL = a =>
+  "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(mapQ(a));
+
+/* 同音字表：拼音 → 用那個音的常用字。只收公司名與地址會用到的那 143 個音，
+   所以表很小（約 10KB），但「耀捷」打成這樣也查得到「曜捷」。 */
+const PY={"ai":"哀哎唉噯埃愛挨捱曖璦癌皚矮礙艾藹閡隘靄","an":"俺安岸庵按暗案氨菴諳銨鞍鵪黯","ba":"八叭吧壩巴扒把拔捌灞爸疤笆罷耙芭跋霸靶","bai":"佰拜擘擺敗柏白百襬","bang":"傍幫梆棒榜磅綁膀蚌謗邦鎊","bao":"保包堡報寶抱暴爆胞苞葆薄褒褓豹鉋鑤雹飽鮑","bi":"俾匕嗶壁妣婢幣庇弊弼彼必愎敝斃比沘璧畢痺碧筆箄篦臂荸蔽薜裨襞詖賁蹕逼避鄙鉍閉陛鼻","bian":"便匾卞弁扁汴砭編蝙褊變貶辨辮辯遍邊釆鞭","bo":"亳伯剝勃博卜帛搏撥播檗波渤玻箔簸缽脖膊舶菠蔔蘗跛鈸鉑駁","cai":"彩才採材猜睬綵纔菜蔡裁財踩采","cha":"叉察岔差插搽查茶詫","chang":"倀倡償唱嘗嚐場娼嫦常廠徜悵敞昌暢氅猖腸萇鯧","chao":"勦吵嘲巢抄晁朝潮炒超鈔","cheng":"丞乘呈城懲成承撐橙澄瞠秤程稱誠逞騁","chu":"儲出初廚怵杵楚楮櫥歜畜矗礎絀芻處褚觸躇鋤除雛黜齣","chuan":"串傳喘川穿舛船釧","da":"大怛打搭瘩答褡躂達靼韃","de":"得德的","di":"低嘀地堤娣嫡帝底弟抵敵柢棣氐滌滴牴狄砥笛第締翟荻蒂詆諦迪遞邸鏑隄","dong":"冬凍動咚峒恫懂東棟洞湩胴董鼕","dui":"兌堆對碓隊","dun":"噸囤墩惇敦沌燉盹盾蹲躉遁鈍頓","duo":"剁咄墮多奪惰朵綞舵跺踱躲鐸","er":"二儿兒洱爾而耳貳邇餌","fei":"匪吠啡妃屝廢扉斐沸痱翡肥肺腓芾菲誹費霏非飛","feng":"丰俸奉封峰楓烽瘋縫蜂諷豐逢鋒風馮鳳","fu":"付伏伕佛俘俯傅副匐咐夫婦孚孵富幅府弗彿復怫扶拂撫敷斧服氟浮涪父甫福符紱紼縛腐腑腹膚芙芣菔蝠袱複覆訃負賦賻赴趺輔輻釜鈇阜附頫馥駙麩","gang":"剛岡崗杠槓港綱缸肛釭鋼","gao":"告搞杲槁皋稿篙糕縞羔膏誥高","gong":"供公共功宮工廾弓恭拱攻汞肱蚣貢躬鞏龔","gu":"估僱古呱咕固姑孤故沽牯瞽穀罟股菰蛄蠱詁谷轂辜鈷錮雇顧骨鴣鼓","guan":"倌冠官慣棺灌琯盥管罐莞觀貫關館鰥鸛","guang":"光廣洸獷胱逛","gui":"傀劊匱圭晷桂檜櫃歸珪瑰癸皈規詭貴跪軌閨鬼鮭鱖龜","guo":"國堝幗果槨猓蟈裹過郭鍋","ha":"哈蛤","hai":"亥嗨孩害氦海還駭骸","han":"函含喊寒悍憾捍撼旱汗涵漢瀚焊罕翰蚶酣銲韓頷鼾","hang":"杭沆航","hao":"嗥嚎壕好昊毫浩濠皓耗蒿號蠔豪貉郝鄗鎬顥","he":"何劾合呵和喝壑曷核河涸盍盒禾紇翮荷蚵褐訶賀赫郃闔頜鶴","hong":"哄宏弘泓洪烘紅薨虹訌轟閎鬨鴻黌","hua":"划劃化嘩樺滑猾畫花華話譁","huan":"喚奐宦寰幻患換桓歡洹渙澴煥環瘓緩豢鍰","hui":"匯卉喙回彗彙徽恢悔惠慧揮晦暉會毀灰燬燴穢繪茴蕙虺蛔詼誨諱賄輝迴麾","ji":"乩亟伋冀几劑勣即及吉唧嘰圾基妓姬嫉季寂寄屐岌嵇己幾忌急悸戟戢技擊擠既暨棘楫極機汲洎激濟犄璣畸畿疾瘠磯祭稷稽積箕籍紀級緝績繼羈肌脊芰薊薺藉覬計記譏跡蹟躋輯際集雞霽飢饑驥髻麂","jia":"佳假傢價加嘉夾嫁家戛架浹甲痂稼胛茄莢葭袈豭賈迦鉀頰駕","jian":"件健僭儉兼剪劍囝堅奸姦尖建揀撿柬檢殲毽減湔漸澗濺煎監瞼筧箋箭簡緘縑繭肩腱艦艱荐菅薦見諫賤踐鍵鑑鑒間韉餞鹼","jiao":"交僥剿叫姣嬌攪教椒澆焦狡皎矯礁窖絞繳腳膠蕉蛟角跤較轎郊酵醮鉸餃驕鮫","jie":"介借傑劫嗟姐孑屆戒截拮捷接揭杰桀潔界疥皆睫碣竭節結羯芥街解訐詰誡階","jin":"今僅儘勁噤巾斤晉津浸燼瑾盡矜禁筋緊縉襟覲觔謹近進金錦饉","jing":"井京兢境徑憬敬旌景晶涇淨璟痙睛竟競粳精經荊莖菁警逕鏡阱靖靜頸驚鯨","ju":"侷俱倨具劇句咀局居屨巨懼拒拘掬據桔橘沮炬狙疽矩砠聚舉苣莒菊距跼踞遽鉅鋸鞠颶駒齟","jun":"俊君均峻浚濬竣菌軍郡鈞駿","ke":"克刻剋可咳嗑坷客恪柯棵殼渴溘瞌磕科稞窠緙苛蝌課軻顆髁","kou":"口叩寇扣釦","kuo":"廓括擴蛞闊","lai":"來徠瀨癩睞籟萊賴","le":"了叻樂肋","li":"例俐俚儷利力勵厲吏哩唳喱壢娌慄戾曆李栗梨欐歷浬溧漓澧瀝犁狸理琍璃痢癘礪礫禮立笠籬粒罹荔莉蒞蜊蠡蠣裡貍邐酈醴里釐鋰鎘隸離靂驪鯉麗黎","lian":"奩帘廉憐戀斂楝殮漣濂瀲煉簾練聯臉蓮連鍊鏈鐮鰱","lin":"凜吝懍拎林淋燐琳璘痳磷臨藺賃躪轔遴鄰霖鱗麟","ling":"令伶凌另嶺昤櫺泠玲綾羚翎聆苓菱蔆蛉鈴陵零靈領鴒齡","liu":"六劉柳榴流溜瀏琉留瘤硫遛霤餾","long":"嚨壟攏朧瓏矓窿籠聾隆隴龍","lou":"嘍婁摟樓漏瘺簍螻鏤陋髏","lu":"僇嚕廬戮擄櫓滷瀘爐盧碌祿穋臚蘆虜賂路錄鑪陸露顱魯鱸鷺鹵鹿麓","luo":"儸囉洛漯犖玀珞籮絡羅落蘿螺裸邏鏍鑼雒駱騾","ma":"嗎嘛媽嬤瑪痲碼罵螞蟆馬麻","mai":"埋脈買賣邁霾麥","man":"屘幔慢曼滿漫瞞縵蔓蠻鏝饅鰻","mao":"冒卯帽懋毛泖犛瑁矛耄茂茅茆貌貓貿鉚錨髦","mei":"妹媒媚寐昧枚梅楣每沒沬湄煤玫眉美莓袂鎂霉魅黴","men":"們悶懣捫燜門","mian":"偭免冕勉娩棉沔湎澠眠綿緬面麵","min":"岷愍憫抿敏民泯湣皿閔閩","ming":"冥名命明暝瞑茗螟酩銘鳴","na":"吶哪娜拿捺納那鈉","nan":"南喃楠男赧難","nv":"女","ou":"偶嘔歐毆甌耦藕鷗","pang":"乓彷徬旁滂胖螃龐","pei":"佩呸培沛珮胚裴賠轡配陪","ping":"乒坪娉屏平憑枰瓶萍蘋評","qi":"七乞企俟其啟器圻奇契妻岐崎悽慼憩戚旗期杞柒棄棋棲槭欺歧氣汽泣淇淒漆琦琪畦砌磧祁祇祈祺綺耆臍萋訖豈起蹊迄錡騎鰭麒齊","qiang":"嗆強戕搶槍檣牆繈羌腔薔鎗鏘","qing":"傾卿情慶擎晴檠氫清磬罄蜻請輕青頃","qu":"劬區去取娶屈嶇曲渠璩瞿蛆蛐衢趣趨軀驅麴齲","quan":"佺全券勸圈拳權泉犬畎痊荃蜷詮踡銓","ren":"人仁仞任刃壬妊忍稔紉荏衽認軔韌飪","rong":"冗容嶸戎榕榮溶熔絨茸蓉融鎔","ruan":"軟阮","rui":"瑞睿蕊銳","san":"三傘散糝","sen":"森","shan":"刪善姍山扇擅杉柵汕潸煽珊疝縿繕羶膳舢芟衫訕贍跚閃陝鱔","shang":"上傷商尚晌殤裳觴賞","shao":"勺哨少捎梢燒稍紹芍邵韶","sheng":"剩勝升昇牲生甥盛省笙繩聖聲賸陞","shi":"世事仕似使侍勢匙十史嗜噬塒士失奭始室實尸屍屎市師式弒恃拭拾施是時柿氏溼濕獅矢石示筮舐虱蝕蝨螫視試詩誓識豉豕軾逝適釋食飾駛","shuo":"妁朔爍碩說鑠","si":"兕司嗣嘶四姒寺巳廝思撕斯死泗祀私絲耜肆飼駟鷥","ta":"他塌塔她它撻榻牠獺踏蹋遝遢","tai":"台太態抬檯汰泰胎臺苔薹跆颱","ti":"剃剔啼嚏屜悌惕提替梯涕緹踢蹄逖銻題體","tian":"填天忝恬添甜田畋腆舔鈿闐靦","tong":"僮同彤慟桐桶潼痛瞳童筒統通銅","tu":"兔凸吐圖土塗屠徒禿突荼菟途酴","wai":"外崴歪","wan":"丸剜婉完宛彎惋挽晚汍灣玩皖碗綰腕萬蜿豌輓頑","wang":"亡妄往忘惘旺望枉汪王網罔輞魍","wei":"位偉偎偽危味唯喂圍圩委威娓尉尾巍帷幃微惟慰未桅洧渭濰為煨猥畏痿維緯胃萎葦葳蔚薇衛褽諉謂逶違闈韋餵魏鮪","wu":"五伍侮兀務勿午吳吾唔嗚圬塢嫵寤屋巫悟憮戊捂晤梧武毋汙污烏無物舞蕪蜈誣誤鎢霧騖鵡鼯","xia":"下俠匣嚇夏峽暇柙煆狎狹瑕瞎蝦轄遐霞黠","xian":"仙僩先咸啣嫌嫻峴弦憲掀暹涎獻現祆秈絃線縣纖羨腺舷莧蘚蜆賢銑銜閑閒限陷險霰顯餡鮮鹹","xiang":"享像向嚮巷庠廂想橡湘瓖相祥箱翔襄詳象鄉鑲響項餉饗香","xiao":"傚哮嘐嘯囂孝宵小崤效曉校梟消淆瀟硝笑篠簫肖蕭詨逍銷霄驍","xie":"些偕勰協卸寫屑懈挾擷攜斜械楔榭歇泄洩瀉燮紲脅蟹蠍褻諧謝邂邪鞋頡","xin":"信心新昕欣芯薪訢辛釁鋅馨","xing":"倖刑型姓幸形性悻惺星杏猩硎腥興行邢醒陘","xiu":"休修咻嗅岫朽溴秀繡羞脩袖鏽","xue":"削學穴薛血雪靴","xun":"勛勳壎尋巡巽徇循旬殉汛洵潠潯燻荀蕈薰訊訓詢迅遜醺馴","ya":"丫亞呀啞壓崖押氬涯牙琊芽蚜衙訝軋雅鴉鴨","yan":"偃儼兗厭咽唁嚥嚴堰奄妍嫣宴岩巖延彥掩晏檐沿淹湮演炎焉焰煙燄燕眼研硯筵簷縯胭腌艷菸衍言諺豔贗郾醃釅閻雁顏饜驗魘鹽鼴","yang":"仰佯央徉怏恙揚暘楊樣殃氧泱洋漾烊煬瘍癢秧羊鍚陽鞅颺養鴦","yao":"吆咬堯夭妖姚搖曜杳榣爻瑤窈窯耀肴腰舀藥要謠遙邀鑰餚鷂","yi":"一乙亦以伊佚佾依倚偯儀億刈劓咦咿噫囈圯壹夷奕姨宜屹已帟弈弋彝役怡意憶懿抑揖旖易栘椅毅沂浥溢漪異疑疫痍益睪矣移縊繹義羿翌翳翼肄胰臆藝蜴蟻衣裔訑詣誼譯議貽軼迆迤逸遺邑醫鎰頤飴驛","yin":"印吟因垠夤姻寅尹引慇殷氤淫癮胤茵蔭蚓鄞鈝銀陰隱霪音飲","ying":"嚶塋嬰嬴影應映楹櫻瀛熒營瑛瑩瓔盈硬穎縈纓罌膺英螢蠅贏迎郢鶯鷹鸚","yong":"佣俑傭勇壅庸恿慵擁永泳涌湧用甬臃蛹詠踴邕鄘雍","you":"佑侑優又友右囿宥尢尤幼幽悠憂攸有柚油游牖猶猷由疣祐莠誘遊郵酉釉鈾魷黝鼬","yu":"予于余俞喻圄圉域堉妤娛嫗宇寓峪嶼庾御愈愉愚慾敔於昱榆欲歟毓浴淤渝漁澦煜燠獄玉瑜瘀瘉癒盂禦禹禺竽籲紆羽聿育腴臾與芋萸虞蝓裕褕覦語諛諭譽豫輿迂逾遇郁隅雨雩預餘馭鬱魚齬","yuan":"元冤原員園圓垣媛怨愿援沅淵湲源爰猿緣苑袁轅遠院願騵鳶鴛","yun":"云允勻孕慍昀暈氳熨筠紜耘芸蘊運醞隕雲韻","zhang":"丈仗帳幛張彰掌杖樟漲漳獐璋瘴章脹蟑賬長障","zheng":"崢幀征徵怔拯掙政整正爭猙症癥睜箏蒸証諍證鄭錚鯖","zhi":"之值制卮只吱咫址執姪峙幟志指摭摯擲支旨智枝梔植櫛止殖汁治泜滯炙痔痣直知祉祗秩稚窒紙緻織置職肢胝脂至致芝芷蛭蜘衹製誌質趾躑躓輊隻雉","zhong":"中仲冢塚忠盅眾種終腫衷踵重鍾鐘","zhuan":"僎囀專撰磚篆賺轉顓","zi":"咨姊姿子字孜孳恣梓淄滋滓漬玆籽紫緇自茲訾諮貲資輜錙髭","zong":"傯宗棕粽綜縱總蹤鬃","zu":"俎卒族祖租組詛足鏃阻"};
+const PYOF = {};                                  // 反過來查：字 → 拼音
+for(const k in PY) for(const c of PY[k]) if(!(c in PYOF)) PYOF[c] = k;
+const toPY = s => [...s].map(c => PYOF[c] || c).join("");
+/* 查詢字裡只要有一個字查不到讀音，拼音比對就不準，乾脆不用 */
+const allKnown = s => [...s].every(c => !/[\u4e00-\u9fff]/.test(c) || PYOF[c]);
+
+/* ===== 容錯搜尋 =====
+   打錯字（葳航→崴航）、只記得一半（惠報→惠德報關）、英文大小寫，都要找得到。
+   做法是給每一筆打分數，分數小的排前面：
+     0 完全對到名稱   1 完全對到地址   2 名稱裡依序出現   3 只差一兩個字 */
+
+/* 統一格式：小寫、拿掉空白與括號，比對才不會被格式卡住 */
+const norm = s => s.toLowerCase().replace(/[\s（）()・·．.,、\-－]/g, "");
+
+/* 編輯距離：兩個字串要改幾個字才會一樣。葳航→崴航 是 1 */
+function dist(a, b){
+  if(a === b) return 0;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for(let i = 1; i <= a.length; i++){
+    const cur = [i];
+    for(let j = 1; j <= b.length; j++){
+      cur[j] = Math.min(
+        prev[j] + 1,                                      // 刪
+        cur[j - 1] + 1,                                   // 加
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));   // 改
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/* 在整串裡找跟關鍵字長度相近的片段，取最小的編輯距離 */
+function near(q, s){
+  const L = q.length;
+  let best = 99;
+  // 關鍵字短的時候不比對更短的片段，否則「葳航」會被只含一個「航」字的名稱吃掉
+  const lens = L <= 3 ? [L, L + 1] : [L - 1, L, L + 1];
+  for(let i = 0; i <= s.length - 1; i++)
+    for(const len of lens){
+      if(len < 1 || i + len > s.length) continue;
+      best = Math.min(best, dist(q, s.substr(i, len)));
+      if(best === 0) return 0;
+    }
+  return best;
+}
+
+/* 依序出現就算中：惠報 → 惠德報關 */
+function seq(q, s){
+  let i = 0;
+  for(const c of s) if(c === q[i] && ++i === q.length) return true;
+  return false;
+}
+
+function score(q, pq, r){
+  const n = r.n, a = r.a;
+  if(n.startsWith(q)) return 0;                     // 開頭就對到的最前面
+  if(n.includes(q)) return 0.5;
+  if(a.includes(q)) return 1;
+  if(r.nt && r.nt.includes(q)) return 1.5;          // 備註也能查
+  if(q.length >= 2 && seq(q, n)) return 2;
+  if(q.length < 2) return 99;                       // 單一個字不做容錯，太吵
+
+  if(pq){
+    if(r.pn.includes(pq)) return 2.5;               // 同音：耀捷 → 曜捷
+    if(q.length >= 2 && near(pq, r.pn) <= 1) return 2.8;   // 音接近：葳航 → 崴航
+  }
+
+  const allow = q.length <= 4 ? 1 : 2;              // 短的只容許差一個字
+  const dn = near(q, n), da = near(q, a), d = Math.min(dn, da);
+  if(d > allow) return 99;
+  return 3 + d + (dn <= da ? 0 : 0.5);              // 差越少排越前面，名稱優先於地址
+}
+
+/* 把每一筆的比對欄位先算好，打字時才不用重算。
+   這段一定要放在 norm 和 toPY 定義之後，不然會用到還沒初始化的東西 */
+function build(){
+  LIST = BASE.slice();
+  LIST.forEach(r => {
+    r.n = norm(r.name); r.a = norm(r.addr);
+    r.nt = r.note ? norm(r.note) : "";
+    r.pn = toPY(r.n);
+  });
+}
+
+/* 把對到的字圈起來，一眼看出是哪裡中的 */
+function hi(text, q){
+  if(!q) return esc(text);
+  const i = text.toLowerCase().indexOf(q);
+  if(i < 0) return esc(text);
+  return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.length)) +
+         "</mark>" + esc(text.slice(i + q.length));
+}
+
+function card(r, q){
+  return '<div class="item">' +
+    '<p class="nm">' + hi(r.name, q) + '</p>' +
+    '<p class="ad">' + hi(r.addr, q) + '</p>' +
+    (r.note ? '<span class="note">' + esc(r.note) + '</span>' : "") +
+    '<div class="acts">' +
+      '<button class="copy" data-copy="' + esc("高雄市" + r.addr) + '">' +
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+        '<rect x="9" y="9" width="11" height="11" rx="2"/>' +
+        '<path d="M5 15V5a2 2 0 012-2h10"/></svg>複製地址</button>' +
+      '<a class="nav" href="' + mapURL(r.addr) + '" target="_blank" rel="noopener">' +
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M12 21s7-6.3 7-11a7 7 0 10-14 0c0 4.7 7 11 7 11z"/>' +
+        '<circle cx="12" cy="10" r="2.4"/></svg>導航</a>' +
+    '</div></div>';
+}
+
+function render(){
+  const q = norm($("#q").value.trim());
+  $("#clear").classList.toggle("on", q.length > 0);
+
+  if(!BASE.length){                         // 第一次開啟、還沒有資料
+    $("#list").innerHTML = STATE === "empty"
+      ? '<div class="empty">還沒有資料<br>連上網路後會自動載入</div>'
+      : '<div class="loading">載入中</div>';
+    return;
+  }
+
+  if(!q){                                   // 沒搜尋時照區域分組列出來
+    let h = "";
+    ZONES.forEach(zone => {
+      const rows = LIST.filter(r => r.zone === zone);
+      h += '<h2 class="zone">' + esc(zone) + '　' + rows.length + '</h2>' +
+           rows.map(r => card(r, "")).join("");
+    });
+    $("#list").innerHTML = h;
+    return;
+  }
+
+  const pq = allKnown(q) ? toPY(q) : "";
+  let scored = [];
+  LIST.forEach((r, i) => { const s = score(q, pq, r); if(s < 99) scored.push({ r, s, i }); });
+  scored.sort((x, y) => x.s - y.s || x.i - y.i);      // 分數一樣就照原本的順序
+  // 有確實對到的就只給確實對到的，不要拿猜的去灌清單
+  if(scored.some(x => x.s < 3)) scored = scored.filter(x => x.s < 3);
+  const hit = scored.map(x => x.r);
+  const loose = scored.length > 0 && scored[0].s >= 2.5;  // 全部都是猜的才提醒
+
+  $("#list").innerHTML = hit.length
+    ? '<p class="count">' + (loose ? "沒有完全符合，以下是相近的　" : "找到 ") +
+      hit.length + ' 個</p>' + hit.map(r => card(r, q)).join("")
+    : '<div class="none">' +
+      '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.3"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6" ' +
+      'stroke-linecap="round"/></svg>沒有找到「' + esc($("#q").value.trim()) + '」<br>換個關鍵字試試</div>';
+}
+
+/* 複製：新的 API 優先，不給用就退回舊做法 */
+async function copy(text, btn){
+  let ok = false;
+  try{ await navigator.clipboard.writeText(text); ok = true; }
+  catch(e){
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    try{ ok = document.execCommand("copy"); }catch(e2){}
+    ta.remove();
+  }
+  const old = btn.innerHTML;
+  btn.innerHTML = ok ? "已複製" : "複製失敗";
+  btn.classList.add("ok");
+  setTimeout(() => { btn.innerHTML = old; btn.classList.remove("ok"); }, 1200);
+}
+
+$("#q").addEventListener("input", render);
+$("#clear").addEventListener("click", () => { $("#q").value = ""; render(); $("#q").focus(); });
+$("#list").addEventListener("click", e => {
+  const b = e.target.closest(".copy");
+  if(b) copy(b.dataset.copy, b);
+});
+
+/* ===== 讀 CSV：處理引號包起來的欄位（裡面可能有逗號、換行、""） ===== */
+function parseCSV(text){
+  const rows = []; let row = [], f = "", inQ = false;
+  text = text.replace(/^\uFEFF/, "");
+  for(let i = 0; i < text.length; i++){
+    const c = text[i];
+    if(inQ){
+      if(c === '"'){ if(text[i + 1] === '"'){ f += '"'; i++; } else inQ = false; }
+      else f += c;
+    }else if(c === '"') inQ = true;
+    else if(c === ","){ row.push(f); f = ""; }
+    else if(c === "\n" || c === "\r"){
+      if(c === "\r" && text[i + 1] === "\n") i++;
+      row.push(f); rows.push(row); row = []; f = "";
+    }else f += c;
+  }
+  if(f !== "" || row.length){ row.push(f); rows.push(row); }
+  return rows;
+}
+
+/* CSV 的每一列 → 一筆資料。標題列、沒有公司名的列跳過 */
+function toRows(t){
+  if(t.length && (t[0][0] || "").trim() === "公司名稱") t = t.slice(1);
+  const out = [];
+  t.forEach(c => {
+    const name = (c[0] || "").trim();
+    if(!name) return;
+    out.push({
+      name,
+      addr: (c[1] || "").trim().replace(/^高雄市\s*/, ""),   // 複製時會自己加
+      zone: (c[2] || "").trim() || "其他地區",
+      note: (c[3] || "").trim()
+    });
+  });
+  return out;
+}
+
+let STATE = "loading";               // loading：等第一次的資料　empty：抓不到又沒快取
+
+function setData(rows){
+  BASE = rows;
+  ZONES = [];
+  rows.forEach(r => { if(!ZONES.includes(r.zone)) ZONES.push(r.zone); });
+  build();
+  $("#total").textContent = LIST.length;
+  $("#foot").hidden = false;
+  render();
+}
+
+/* 背景去抓最新的。抓到且有變才換，失敗就安靜地繼續用手上的資料 */
+let fetching = false, lastFetch = 0;
+function refresh(){
+  if(!SHEET_ID || fetching) return;
+  fetching = true; lastFetch = Date.now();
+  const ctl = window.AbortController ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 15000) : 0;
+  fetch(SHEET_URL, { cache: "no-store", signal: ctl ? ctl.signal : undefined })
+    .then(r => r.ok ? r.text() : Promise.reject(r.status))
+    .then(csv => {
+      if(/^\s*</.test(csv)) return;               // 拿到的是網頁（沒共用、要登入），不是資料
+      const rows = toRows(parseCSV(csv));
+      if(rows.length < 10) return;                // 空的或壞的就不要覆蓋好資料
+      const s = JSON.stringify(rows);
+      if(s === CUR) return;                       // 跟畫面上一樣，不用重畫
+      CUR = s;
+      try{ localStorage.setItem(CACHE, s); }catch(e){}
+      setData(rows);
+    })
+    .catch(() => {})
+    .then(() => {
+      fetching = false; clearTimeout(timer);
+      if(!BASE.length){ STATE = "empty"; render(); }
+    });
+}
+
+function boot(){
+  if(SHEET_ID){ $("#add").href = EDIT_URL; $("#add").hidden = false; }
+
+  // 1. 先用上次存的資料畫出來，畫面瞬間就有東西
+  try{
+    const raw = localStorage.getItem(CACHE);
+    const c = JSON.parse(raw || "null");
+    if(Array.isArray(c) && c.length && c.every(r => r && typeof r.name === "string")){
+      CUR = raw; setData(c);
+    }
+  }catch(e){}
+  if(!BASE.length){ STATE = SHEET_ID ? "loading" : "empty"; render(); }
+
+  // 2. 再去抓最新的，抓到才換掉
+  refresh();
+}
+
+/* 手機切回這個分頁、或網路恢復時，再背景更新一次 */
+document.addEventListener("visibilitychange", () => {
+  if(!document.hidden && Date.now() - lastFetch > 60000) refresh();
+});
+window.addEventListener("online", refresh);
+
+boot();
+</script>
+</body>
+</html>
