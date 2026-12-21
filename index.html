@@ -29,14 +29,23 @@ body{
   /* 底部多留一個鍵的高度，最後一筆才不會被右下角的「新增」蓋住 */
   padding:0 var(--s2) calc(var(--s5) * 2 + env(safe-area-inset-bottom));
 }
-.wrap{max-width:560px; margin:0 auto}
+.wrap{max-width:560px; margin:0 auto; position:relative}
 
 /* ── 頂部：標題與搜尋 ── */
 header{
-  position:sticky; top:0; z-index:5; background:var(--bg);
+  position:sticky; /* 齒輪靠它定位 */ top:0; z-index:5; background:var(--bg);
   padding:calc(var(--s3) + env(safe-area-inset-top)) 0 var(--s2);
 }
 h1{font-size:22px; font-weight:700; letter-spacing:.06em}
+/* 右上角不起眼的小齒輪：管理模式（只有知道密碼的人進得去） */
+.gear{
+  position:absolute; right:0; top:calc(var(--s3) + env(safe-area-inset-top) - 4px);
+  width:36px; height:36px; border-radius:12px; display:grid; place-items:center;
+  color:var(--slate); opacity:.55; transition:transform .16s ease, background .16s ease, opacity .16s ease;
+}
+.gear:active{transform:scale(.9); background:var(--line); opacity:1}
+.gear.on{opacity:1; color:var(--sub)}
+.gear[hidden]{display:none}
 .sub{font-size:13px; color:var(--sub); letter-spacing:.04em; margin-top:2px}
 
 .search{
@@ -96,6 +105,9 @@ mark{background:var(--mist); color:var(--ink); border-radius:3px; padding:0 2px}
 .copy:active{transform:scale(.97); background:var(--line)}
 .copy.ok{background:var(--moss); color:var(--ink)}
 .nav{background:var(--slate); color:#fff}
+/* 修改鍵：只有這台裝置記住密碼（你自己）才會出現 */
+.acts .ed{flex:none; width:44px; padding:0; background:var(--bg); color:var(--sub)}
+.acts .ed:active{transform:scale(.94); background:var(--line)}
 .nav:active{transform:scale(.97); background:var(--ink)}
 
 /* ── 查無結果 ── */
@@ -144,6 +156,7 @@ footer[hidden]{display:none}
   animation:up .26s ease both;
 }
 @keyframes up{from{transform:translateY(24px); opacity:0} to{transform:none; opacity:1}}
+.panel p.hint{font-size:14px; color:var(--sub); letter-spacing:.04em; margin-bottom:var(--s2)}
 .panel h2{font-size:18px; font-weight:700; letter-spacing:.06em; margin-bottom:var(--s2)}
 .field{display:block; margin-bottom:var(--s2)}
 .field span{display:block; font-size:13px; color:var(--sub); letter-spacing:.08em; margin-bottom:4px}
@@ -169,6 +182,12 @@ footer[hidden]{display:none}
 .go{background:var(--slate); color:#fff}
 .go:active{transform:scale(.97); background:var(--ink)}
 .go:disabled{opacity:.6}
+.del{display:block; width:100%; height:44px; margin-top:var(--s1); border-radius:12px;
+  font-size:14px; letter-spacing:.08em; color:var(--sub); background:none;
+  transition:transform .16s ease, background .16s ease, color .16s ease}
+.del:active{transform:scale(.97); background:var(--line)}
+.del.armed{background:var(--ink); color:#fff}
+.del[hidden]{display:none}
 .edit{display:block; text-align:center; margin-top:var(--s2); font-size:13px;
   color:var(--slate); letter-spacing:.06em; text-decoration:none; transition:color .16s ease}
 .edit:active{color:var(--ink)}
@@ -191,6 +210,13 @@ footer[hidden]{display:none}
 <div class="wrap">
 
 <header>
+  <button id="gear" class="gear" type="button" hidden aria-label="管理模式">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>
+    </svg>
+  </button>
   <h1>地址查詢</h1>
   <p class="sub">打公司名稱或路名就會跳出來</p>
   <div class="search">
@@ -219,7 +245,7 @@ footer[hidden]{display:none}
 
 <div id="sheet" class="sheet" hidden>
   <form id="addf" class="panel" novalidate autocomplete="off">
-    <h2>新增地點</h2>
+    <h2 id="ftitle">新增地點</h2>
     <label class="field"><span>公司名稱</span>
       <input name="name" maxlength="100" enterkeyhint="next"></label>
     <label class="field"><span>地址（含樓層）</span>
@@ -228,14 +254,29 @@ footer[hidden]{display:none}
       <select name="zone"></select></label>
     <label class="field"><span>備註</span>
       <input name="note" maxlength="100" placeholder="可以不填" enterkeyhint="next"></label>
-    <label class="field" id="keyrow"><span>新增密碼（這台裝置只要輸入一次）</span>
+    <label class="field" id="keyrow"><span>管理密碼</span>
       <input name="key" type="password" autocomplete="off" enterkeyhint="done"></label>
     <p id="msg" class="msg" role="status" hidden></p>
     <div class="row2">
       <button type="button" id="cancel" class="ghost">取消</button>
       <button type="submit" id="send" class="go">送出</button>
     </div>
+    <button type="button" id="del" class="del" hidden>刪除這筆</button>
     <a id="editlink" class="edit" target="_blank" rel="noopener">要修改或刪除，請開試算表</a>
+  </form>
+</div>
+
+<div id="admin" class="sheet" hidden>
+  <form id="adminf" class="panel" novalidate autocomplete="off">
+    <h2 id="atitle">管理模式</h2>
+    <p class="hint" id="ahint">輸入密碼後，這支手機會記住，之後就能新增、修改、刪除。</p>
+    <label class="field" id="akeyrow"><span>管理密碼</span>
+      <input name="akey" type="password" autocomplete="off" enterkeyhint="done"></label>
+    <p id="amsg" class="msg" role="status" hidden></p>
+    <div class="row2">
+      <button type="button" id="acancel" class="ghost">取消</button>
+      <button type="submit" id="aok" class="go">確定</button>
+    </div>
   </form>
 </div>
 
@@ -354,7 +395,8 @@ function score(q, pq, r){
    這段一定要放在 norm 和 toPY 定義之後，不然會用到還沒初始化的東西 */
 function build(){
   LIST = BASE.slice();
-  LIST.forEach(r => {
+  LIST.forEach((r, i) => {
+    r._i = i;
     r.n = norm(r.name); r.a = norm(r.addr);
     r.nt = r.note ? norm(r.note) : "";
     r.pn = toPY(r.n);
@@ -386,6 +428,10 @@ function card(r, q){
         'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
         '<path d="M12 21s7-6.3 7-11a7 7 0 10-14 0c0 4.7 7 11 7 11z"/>' +
         '<circle cx="12" cy="10" r="2.4"/></svg>導航</a>' +
+      (OWNER ? '<button class="ed" data-i="' + r._i + '" aria-label="修改或刪除">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>' : "") +
     '</div></div>';
 }
 
@@ -490,24 +536,54 @@ function toRows(t){
   return out;
 }
 
-let STATE = "loading";               // loading：等第一次的資料　empty：抓不到又沒快取
+let STATE = "loading";
+let OWNER = false;                   // 這台裝置記住了密碼＝你自己，卡片上才有修改鍵               // loading：等第一次的資料　empty：抓不到又沒快取
 
-/* 剛新增的那幾筆：試算表讀回來的資料可能晚一兩分鐘才有，
-   這段時間先由這裡補上，讀回來有了就拿掉。只放已經寫進試算表成功的。 */
+/* 剛新增／修改／刪除的：試算表讀回來的資料可能晚一兩分鐘才跟上，
+   這段時間先在畫面上照做，讀回來已經是新的就拿掉。只記已經寫進試算表成功的。 */
 const same = (a, b) => norm(a.name) === norm(b.name) && norm(a.addr) === norm(b.addr);
-function pending(){
+const full = (a, b) => same(a, b) && (a.zone || "") === (b.zone || "") && (a.note || "") === (b.note || "");
+const pick = r => ({ name: r.name, addr: r.addr, zone: r.zone, note: r.note });
+function loadOps(){
   let p = [];
   try{ p = JSON.parse(localStorage.getItem(PEND) || "[]"); }catch(e){}
-  if(!Array.isArray(p)) p = [];
-  const keep = p.filter(r => r && typeof r.name === "string" &&
-    Date.now() - (r.t || 0) < 3600000 && !SHEET.some(s => same(s, r)));
-  if(keep.length !== p.length){ try{ localStorage.setItem(PEND, JSON.stringify(keep)); }catch(e){} }
-  return keep.map(r => ({ name: r.name, addr: r.addr, zone: r.zone, note: r.note }));
+  return Array.isArray(p) ? p : [];
+}
+function addOp(op){
+  const p = loadOps(); p.push(Object.assign({ t: Date.now() }, op));
+  try{ localStorage.setItem(PEND, JSON.stringify(p)); }catch(e){}
+}
+function applyOps(rows){
+  const ops = loadOps(), keep = [];
+  rows = rows.slice();
+  ops.forEach(op => {
+    if(!op || Date.now() - (op.t || 0) > 3600000) return;
+    const type = op.type || "add";                   // 舊格式只有新增
+    const row = op.row || op, old = op.old;
+    if(type === "add"){
+      if(!row || typeof row.name !== "string" || SHEET.some(s => same(s, row))) return;
+      if(!rows.some(s => same(s, row))) rows.push(pick(row));
+    }else if(type === "del"){
+      if(!old || !SHEET.some(s => same(s, old))) return;
+      const i = rows.findIndex(s => same(s, old));
+      if(i >= 0) rows.splice(i, 1);
+    }else if(type === "edit"){
+      if(!old || !row) return;
+      if(SHEET.some(s => full(s, row)) && (same(old, row) || !SHEET.some(s => same(s, old)))) return;
+      const i = rows.findIndex(s => same(s, old));
+      if(i >= 0) rows[i] = pick(row);
+    }else return;
+    keep.push(op);
+  });
+  if(keep.length !== ops.length){ try{ localStorage.setItem(PEND, JSON.stringify(keep)); }catch(e){} }
+  return rows;
 }
 
 function setData(rows){
   SHEET = rows;
-  rows = rows.concat(pending());
+  OWNER = !!(ADD_URL && getKey());
+  ownerUI();
+  rows = applyOps(rows);
   BASE = rows;
   ZONES = [];
   rows.forEach(r => { if(!ZONES.includes(r.zone)) ZONES.push(r.zone); });
@@ -547,8 +623,10 @@ function boot(){
   if(SHEET_ID){
     $("#add").href = EDIT_URL;                 // 沒設 ADD_URL 時：直接開試算表
     $("#editlink").href = EDIT_URL;
-    $("#add").hidden = false;
+    $("#add").hidden = !!ADD_URL;              // 有 ADD_URL 時：只有管理模式才出現
   }
+  $("#gear").hidden = !ADD_URL;
+  ownerUI();
 
   // 1. 先用上次存的資料畫出來，畫面瞬間就有東西
   try{
@@ -581,17 +659,31 @@ function say(text){
   m.textContent = text || ""; m.hidden = !text;
 }
 
-function openAdd(){
+let EDITING = null;                  // 正在修改的那筆（null＝新增）
+function openAdd(r){
+  EDITING = r ? pick(r) : null;
+  F().reset();
   const zones = ZONES.length ? ZONES.slice() : ["其他地區"];
   if(!zones.includes("其他地區")) zones.push("其他地區");
+  if(r && !zones.includes(r.zone)) zones.push(r.zone);
   fld("zone").innerHTML = zones.map(z => '<option>' + esc(z) + '</option>').join("");
-  fld("zone").value = "其他地區";
+  fld("zone").value = r ? r.zone : "其他地區";
+  if(r){ fld("name").value = r.name; fld("addr").value = r.addr; fld("note").value = r.note || ""; }
+  $("#ftitle").textContent = r ? "修改地點" : "新增地點";
+  $("#send").textContent = r ? "儲存" : "送出";
+  $("#del").hidden = !r; disarm();
   $("#keyrow").hidden = !!getKey();
   say("");
   $("#sheet").hidden = false;
-  fld("name").focus();
+  if(!r) fld("name").focus();
 }
-function closeAdd(){ $("#sheet").hidden = true; }
+function closeAdd(){ $("#sheet").hidden = true; disarm(); }
+
+/* 刪除要按兩次：第一次變成「再按一次確定刪除」，幾秒沒按就恢復 */
+let armTimer = 0;
+function disarm(){ clearTimeout(armTimer); const b = $("#del"); b.classList.remove("armed"); b.textContent = "刪除這筆"; }
+function arm(){ const b = $("#del"); b.classList.add("armed"); b.textContent = "再按一次確定刪除";
+  clearTimeout(armTimer); armTimer = setTimeout(disarm, 4000); }
 
 let toastTimer = 0;
 function toast(text){
@@ -602,6 +694,46 @@ function toast(text){
 }
 
 let sending = false;
+async function post(body, btn, busy){
+  sending = true;
+  const label = btn.textContent; btn.disabled = true; btn.textContent = busy;
+  say("");
+  const ctl = window.AbortController ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 20000) : 0;
+  let res = null;
+  try{
+    // 用 text/plain 送，瀏覽器才不會先多問一次（Apps Script 不回應那種詢問）
+    const r = await fetch(ADD_URL, {
+      method: "POST", body: JSON.stringify(body),
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      signal: ctl ? ctl.signal : undefined
+    });
+    res = await r.json();
+  }catch(err){ res = null; }
+  clearTimeout(timer);
+  sending = false; btn.disabled = false; btn.textContent = label;
+
+  if(!res){ say("沒有寫進試算表，可能是網路不通。資料還在，再按一次就好"); return null; }
+  if(!res.ok){
+    if(res.code === "badkey" || res.code === "nokey"){
+      setKey(""); fld("key").value = ""; $("#keyrow").hidden = false;
+      say(res.code === "nokey" ? "試算表那邊還沒設定新增密碼" : "密碼不對，請再輸入一次");
+      fld("key").focus();
+      setData(SHEET);                              // 密碼失效：修改鍵收起來
+    }else say("沒有寫進試算表：" + (res.error || "不明原因"));
+    return null;
+  }
+  setKey(body.key);
+  return res;
+}
+function done(text){
+  F().reset();
+  closeAdd();
+  setData(SHEET);
+  toast(text);
+  setTimeout(() => { lastFetch = 0; refresh(); }, 4000);
+}
+
 async function submitAdd(e){
   e.preventDefault();
   if(sending) return;
@@ -615,57 +747,90 @@ async function submitAdd(e){
   if(!row.name || !row.addr){ say("公司名稱和地址都要填"); return; }
   if(!key){ $("#keyrow").hidden = false; say("請輸入新增密碼"); fld("key").focus(); return; }
 
-  sending = true;
-  const btn = $("#send"); btn.disabled = true; btn.textContent = "送出中…";
-  say("");
-  const ctl = window.AbortController ? new AbortController() : null;
-  const timer = ctl ? setTimeout(() => ctl.abort(), 20000) : 0;
-  let res = null;
-  try{
-    // 用 text/plain 送，瀏覽器才不會先多問一次（Apps Script 不回應那種詢問）
-    const r = await fetch(ADD_URL, {
-      method: "POST", body: JSON.stringify(Object.assign({ key }, row)),
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      signal: ctl ? ctl.signal : undefined
-    });
-    res = await r.json();
-  }catch(err){ res = null; }
-  clearTimeout(timer);
-  sending = false; btn.disabled = false; btn.textContent = "送出";
+  const old = EDITING;
+  const res = await post(Object.assign({ key, action: old ? "edit" : "add", old }, row),
+                         $("#send"), old ? "儲存中…" : "送出中…");
+  if(!res) return;
+  // 寫進去了：這筆先在畫面上照做，等試算表讀回來跟上了再換成正式的
+  const saved = pick(Object.assign({}, row, res.row || {}));
+  if(old){ addOp({ type: "edit", old, row: saved }); done("已修改：" + saved.name); }
+  else{ addOp({ type: "add", row: saved }); done("已加進試算表：" + saved.name); }
+}
 
-  if(!res){
-    say("沒有寫進試算表，可能是網路不通。填好的資料還在，再按一次送出就好");
-    return;
-  }
-  if(!res.ok){
-    if(res.code === "badkey" || res.code === "nokey"){
-      setKey(""); fld("key").value = ""; $("#keyrow").hidden = false;
-      say(res.code === "nokey" ? "試算表那邊還沒設定新增密碼" : "密碼不對，請再輸入一次");
-      fld("key").focus();
-    }else say("沒有寫進試算表：" + (res.error || "不明原因"));
-    return;
-  }
-
-  // 寫進去了：記住密碼，這筆先放進畫面，等試算表讀回來有了再換成正式的
-  setKey(key);
-  const saved = Object.assign({}, row, res.row || {});
-  try{
-    const p = JSON.parse(localStorage.getItem(PEND) || "[]");
-    p.push(Object.assign({ t: Date.now() }, saved));
-    localStorage.setItem(PEND, JSON.stringify(p));
-  }catch(e){}
-  F().reset();
-  closeAdd();
-  setData(SHEET);
-  toast("已加進試算表：" + saved.name);
-  setTimeout(() => { lastFetch = 0; refresh(); }, 4000);
+async function submitDel(){
+  if(sending || !EDITING) return;
+  const b = $("#del");
+  if(!b.classList.contains("armed")){ arm(); return; }
+  disarm();
+  const key = getKey() || fld("key").value;
+  if(!key){ $("#keyrow").hidden = false; say("請輸入新增密碼"); fld("key").focus(); return; }
+  const old = EDITING;
+  const res = await post({ key, action: "delete", old }, b, "刪除中…");
+  if(!res) return;
+  addOp({ type: "del", old });
+  done("已刪除：" + old.name);
 }
 
 $("#add").addEventListener("click", e => {
   if(!ADD_URL) return;                         // 沒設定就照舊開試算表
   e.preventDefault();
-  openAdd();
+  openAdd(null);
 });
+$("#list").addEventListener("click", e => {
+  const b = e.target.closest(".ed");
+  if(b && OWNER) openAdd(LIST[+b.dataset.i]);
+});
+$("#del").addEventListener("click", submitDel);
+
+/* ===== 管理模式：齒輪 ===== */
+function ownerUI(){
+  const on = !!(ADD_URL && getKey());
+  if(ADD_URL) $("#add").hidden = !on;
+  $("#gear").classList.toggle("on", on);
+}
+function asay(t){ const m = $("#amsg"); m.textContent = t || ""; m.hidden = !t; }
+function openAdmin(){
+  const on = !!getKey();
+  $("#adminf").reset(); asay("");
+  $("#atitle").textContent = on ? "管理模式已開啟" : "管理模式";
+  $("#ahint").textContent = on
+    ? "這支手機可以新增、修改、刪除。手機要借別人用的話，可以先關掉。"
+    : "輸入密碼後，這支手機會記住，之後就能新增、修改、刪除。";
+  $("#akeyrow").hidden = on;
+  $("#aok").textContent = on ? "關閉管理模式" : "確定";
+  $("#admin").hidden = false;
+  if(!on) $("#adminf").elements.namedItem("akey").focus();
+}
+function closeAdmin(){ $("#admin").hidden = true; }
+async function submitAdmin(e){
+  e.preventDefault();
+  if(sending) return;
+  if(getKey()){                                  // 關閉管理模式
+    setKey(""); closeAdmin(); setData(SHEET); toast("已關閉管理模式"); return;
+  }
+  const key = $("#adminf").elements.namedItem("akey").value;
+  if(!key){ asay("請輸入密碼"); return; }
+  sending = true;
+  const b = $("#aok"); b.disabled = true; b.textContent = "確認中…"; asay("");
+  const ctl = window.AbortController ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 20000) : 0;
+  let res = null;
+  try{
+    const r = await fetch(ADD_URL, { method: "POST", body: JSON.stringify({ key, action: "check" }),
+      headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctl ? ctl.signal : undefined });
+    res = await r.json();
+  }catch(err){ res = null; }
+  clearTimeout(timer);
+  sending = false; b.disabled = false; b.textContent = "確定";
+  if(!res){ asay("連不到試算表，可能是網路不通，等一下再試"); return; }
+  if(!res.ok){ asay(res.code === "nokey" ? "試算表那邊還沒設定密碼" : "密碼不對"); return; }
+  setKey(key); closeAdmin(); setData(SHEET); toast("已開啟管理模式");
+}
+$("#gear").addEventListener("click", openAdmin);
+$("#acancel").addEventListener("click", closeAdmin);
+$("#admin").addEventListener("click", e => { if(e.target === $("#admin")) closeAdmin(); });
+document.addEventListener("keydown", e => { if(e.key === "Escape" && !$("#admin").hidden) closeAdmin(); });
+$("#adminf").addEventListener("submit", submitAdmin);
 $("#cancel").addEventListener("click", closeAdd);
 $("#sheet").addEventListener("click", e => { if(e.target === $("#sheet")) closeAdd(); });
 document.addEventListener("keydown", e => { if(e.key === "Escape" && !$("#sheet").hidden) closeAdd(); });
